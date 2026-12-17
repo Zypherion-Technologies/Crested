@@ -3,27 +3,11 @@
 #include "Crt/Memory/Memory.h"
 #include "Crt/Text/NumberTables.h"
 
-struct BinaryFormat
-{
-    ULONG SignificandBits;
-    LONG  MaximumExponent;
-    LONG  MaximumDecimalExponent;
-    LONG  MinimumDecimalExponent;
-};
-
-struct DecimalNumber
-{
-    UCHAR Digits[ Crt::Internal::DecimalDigitCapacity ];
-    LONG  Count;
-    LONG  Point;
-    bool  Truncated;
-};
-
-static constexpr BinaryFormat DoubleFormat = { 52, 1023, 310, -330 };
-static constexpr BinaryFormat FloatFormat  = { 23, 127, 40, -50 };
-static constexpr ULONG64      Mask63       = ( 1ULL << 63 ) - 1;
-static constexpr ULONG        Billion      = 1000000000;
-static constexpr ULONG        MaximumShift = 60;
+static constexpr Crt::Internal::BinaryFormat DoubleFormat = { 52, 1023, 310, -330 };
+static constexpr Crt::Internal::BinaryFormat FloatFormat  = { 23, 127, 40, -50 };
+static constexpr ULONG64                     Mask63       = ( 1ULL << 63 ) - 1;
+static constexpr ULONG                       Billion      = 1000000000;
+static constexpr ULONG                       MaximumShift = 60;
 
 static constexpr double ExactPowersOfTen[] = {
     1e0,
@@ -69,7 +53,7 @@ AsBits(
 
 static ULONG64
 InfinityBits(
-    _In_ const BinaryFormat& Format
+    _In_ const Crt::Internal::BinaryFormat& Format
     )
 {
     return static_cast< ULONG64 >( 2 * Format.MaximumExponent + 1 ) << Format.SignificandBits;
@@ -599,7 +583,7 @@ RoundToBinary(
     _In_ ULONG64 Middle,
     _In_ ULONG64 Low,
     _In_ LONG64 Binary,
-    _In_ const BinaryFormat& Format
+    _In_ const Crt::Internal::BinaryFormat& Format
     )
 {
     const LONG64 Top             = 191 + Binary;
@@ -649,7 +633,7 @@ static VOID
 RoundProduct(
     _In_ ULONG64 W,
     _In_ LONG Q,
-    _In_ const BinaryFormat& Format,
+    _In_ const Crt::Internal::BinaryFormat& Format,
     _Out_ ULONG64& Lower,
     _Out_ ULONG64& Upper
     )
@@ -697,7 +681,7 @@ RoundProduct(
 
 static VOID
 DecimalTrim(
-    _Inout_ DecimalNumber& Number
+    _Inout_ Crt::Internal::DecimalNumber& Number
     )
 {
     while ( Number.Count > 0 && Number.Digits[ Number.Count - 1 ] == 0 )
@@ -713,7 +697,7 @@ DecimalTrim(
 
 static VOID
 DecimalShiftRight(
-    _Inout_ DecimalNumber& Number,
+    _Inout_ Crt::Internal::DecimalNumber& Number,
     _In_ ULONG Shift
     )
 {
@@ -780,7 +764,7 @@ DecimalShiftRight(
 
 static VOID
 DecimalShiftLeft(
-    _Inout_ DecimalNumber& Number,
+    _Inout_ Crt::Internal::DecimalNumber& Number,
     _In_ ULONG Shift
     )
 {
@@ -849,7 +833,7 @@ DecimalShiftLeft(
 
 static VOID
 DecimalShift(
-    _Inout_ DecimalNumber& Number,
+    _Inout_ Crt::Internal::DecimalNumber& Number,
     _In_ LONG Shift
     )
 {
@@ -883,7 +867,7 @@ DecimalShift(
 
 static bool
 DecimalShouldRoundUp(
-    _In_ const DecimalNumber& Number,
+    _In_ const Crt::Internal::DecimalNumber& Number,
     _In_ LONG Position
     )
 {
@@ -907,7 +891,7 @@ DecimalShouldRoundUp(
 
 static ULONG64
 DecimalRoundedInteger(
-    _In_ const DecimalNumber& Number
+    _In_ const Crt::Internal::DecimalNumber& Number
     )
 {
     if ( Number.Point > 20 )
@@ -938,8 +922,8 @@ DecimalRoundedInteger(
 
 static ULONG64
 DecimalToBits(
-    _Inout_ DecimalNumber& Number,
-    _In_ const BinaryFormat& Format
+    _Inout_ Crt::Internal::DecimalNumber& Number,
+    _In_ const Crt::Internal::BinaryFormat& Format
     )
 {
     constexpr LONG PowerTable[] = { 1, 3, 6, 9, 13, 16, 19, 23, 26 };
@@ -1020,7 +1004,7 @@ DecimalToBinary(
     _In_ SIZE_T Count,
     _In_ LONG64 Exponent,
     _In_ bool Sticky,
-    _In_ const BinaryFormat& Format,
+    _In_ const Crt::Internal::BinaryFormat& Format,
     _Out_ bool& OutOfRange
     )
 {
@@ -1087,7 +1071,7 @@ DecimalToBinary(
 
     if ( !Known )
     {
-        DecimalNumber Number;
+        Crt::Internal::DecimalNumber Number;
         const SIZE_T Stored = Count < Crt::Internal::DecimalDigitCapacity ? Count : Crt::Internal::DecimalDigitCapacity;
 
         for ( SIZE_T Index = 0; Index < Stored; Index++ )
@@ -1229,7 +1213,7 @@ ParseHexadecimal(
     _In_ SIZE_T Length,
     _In_ SIZE_T Start,
     _In_ ULONG Flags,
-    _In_ const BinaryFormat& Format,
+    _In_ const Crt::Internal::BinaryFormat& Format,
     _Out_ ULONG64& Bits,
     _Out_ bool& OutOfRange
     )
@@ -1331,7 +1315,7 @@ static SIZE_T
 ParseNumber(
     _In_reads_( Length ) const CharType* Text,
     _In_ SIZE_T Length,
-    _In_ const BinaryFormat& Format,
+    _In_ const Crt::Internal::BinaryFormat& Format,
     _In_ ULONG Flags,
     _Out_ ULONG64& Bits,
     _Out_ bool& OutOfRange

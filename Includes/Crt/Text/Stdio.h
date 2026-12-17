@@ -732,7 +732,20 @@ CRT_STDIO_ALTERNATE(
     wprintf
 )
 
+namespace Crt::Internal
+{
+    enum class PrintfTermination : UCHAR
+    {
+        Standard,
+        Legacy,
+        Strict
+    };
+}
+
 namespace Crt
 {
-    VOID InitializePrintfOptions( VOID );
+    VOID
+    InitializePrintfOptions(
+        VOID
+        );
 }

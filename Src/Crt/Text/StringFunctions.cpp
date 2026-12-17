@@ -9,21 +9,6 @@
 
 static constexpr INT CompareError = 0x7FFFFFFF;
 
-template< typename CharType >
-struct UnsignedCharacter
-{
-    using Type = UCHAR;
-};
-
-template<>
-struct UnsignedCharacter< WCHAR >
-{
-    using Type = WCHAR;
-};
-
-template< typename CharType >
-using MakeUnsignedCharacter = typename UnsignedCharacter< CharType >::Type;
-
 static SIZE_T
 StringLength(
     _In_z_ PCSTR String
@@ -265,7 +250,8 @@ FoldCase(
     _In_ CharType Character
     )
 {
-    const ULONG Value = static_cast< ULONG >( static_cast< MakeUnsignedCharacter< CharType > >( Character ) );
+    const ULONG Value =
+        static_cast< ULONG >( static_cast< Crt::Internal::MakeUnsignedCharacter< CharType > >( Character ) );
 
     return Value - 'A' < 26 ? Value + ( 'a' - 'A' ) : Value;
 }
@@ -304,16 +290,9 @@ CompareIgnoringCase(
 }
 
 template< typename CharType >
-struct CharacterSet
-{
-    ULONG64         Bits[ 4 ];
-    const CharType* Wide;
-};
-
-template< typename CharType >
 static VOID
 BuildSet(
-    _Out_ CharacterSet< CharType >& Set,
+    _Out_ Crt::Internal::CharacterSet< CharType >& Set,
     _In_z_ const CharType* Control,
     _In_ bool IncludeEnd
     )
@@ -326,7 +305,8 @@ BuildSet(
 
     for ( const CharType* Cursor = Control; *Cursor != 0; Cursor++ )
     {
-        const ULONG Value = static_cast< ULONG >( static_cast< MakeUnsignedCharacter< CharType > >( *Cursor ) );
+        const ULONG Value =
+            static_cast< ULONG >( static_cast< Crt::Internal::MakeUnsignedCharacter< CharType > >( *Cursor ) );
 
         if ( Value < 256 )
         {
@@ -342,11 +322,12 @@ BuildSet(
 template< typename CharType >
 static bool
 Contains(
-    _In_ const CharacterSet< CharType >& Set,
+    _In_ const Crt::Internal::CharacterSet< CharType >& Set,
     _In_ CharType Character
     )
 {
-    const ULONG Value = static_cast< ULONG >( static_cast< MakeUnsignedCharacter< CharType > >( Character ) );
+    const ULONG Value =
+        static_cast< ULONG >( static_cast< Crt::Internal::MakeUnsignedCharacter< CharType > >( Character ) );
 
     if ( Value < 256 )
     {
@@ -377,7 +358,7 @@ Span(
     _In_ bool Inside
     )
 {
-    CharacterSet< CharType > Set;
+    Crt::Internal::CharacterSet< CharType > Set;
 
     BuildSet( Set, Control, !Inside );
 

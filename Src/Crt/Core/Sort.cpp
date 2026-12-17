@@ -4,112 +4,10 @@
 
 static constexpr SIZE_T InsertionLimit = 16;
 
-struct PlainCompare
-{
-    CrtCompareRoutine Routine;
-
-    INT
-    operator()(
-        _In_ const UCHAR* Left,
-        _In_ const UCHAR* Right
-        ) const
-    {
-        return Routine( Left, Right );
-    }
-};
-
-struct ContextCompare
-{
-    CrtCompareContextRoutine Routine;
-    PVOID                    Context;
-
-    INT
-    operator()(
-        _In_ const UCHAR* Left,
-        _In_ const UCHAR* Right
-        ) const
-    {
-        return Routine( Context, Left, Right );
-    }
-};
-
-template< typename Word >
-static VOID
-SwapWord(
-    _Inout_ UCHAR* Left,
-    _Inout_ UCHAR* Right
-    )
-{
-    const Word Value = Crt::LoadUnaligned< Word >( Left );
-
-    Crt::StoreUnaligned( Left, Crt::LoadUnaligned< Word >( Right ) );
-    Crt::StoreUnaligned( Right, Value );
-}
-
-template< SIZE_T FixedSize >
-struct Elements
-{
-    UCHAR* Base;
-    SIZE_T DynamicSize;
-
-    SIZE_T
-    Size(
-        VOID
-        ) const
-    {
-        return FixedSize != 0 ? FixedSize : DynamicSize;
-    }
-
-    UCHAR*
-    At(
-        _In_ SIZE_T Index
-        ) const
-    {
-        return Base + Index * Size();
-    }
-
-    VOID
-    Swap(
-        _In_ SIZE_T LeftIndex,
-        _In_ SIZE_T RightIndex
-        ) const
-    {
-        UCHAR* const Left  = At( LeftIndex );
-        UCHAR* const Right = At( RightIndex );
-
-        if constexpr ( FixedSize == sizeof( ULONG ) )
-        {
-            SwapWord< ULONG >( Left, Right );
-        }
-        else if constexpr ( FixedSize == sizeof( ULONG64 ) )
-        {
-            SwapWord< ULONG64 >( Left, Right );
-        }
-        else
-        {
-            const SIZE_T Count = Size();
-            SIZE_T       Index = 0;
-
-            for ( ; Index + sizeof( ULONG_PTR ) <= Count; Index += sizeof( ULONG_PTR ) )
-            {
-                SwapWord< ULONG_PTR >( Left + Index, Right + Index );
-            }
-
-            for ( ; Index < Count; Index++ )
-            {
-                const UCHAR Value = Left[ Index ];
-
-                Left[ Index ]  = Right[ Index ];
-                Right[ Index ] = Value;
-            }
-        }
-    }
-};
-
 template< SIZE_T FixedSize, typename Comparer >
 static VOID
 InsertionSort(
-    _In_ const Elements< FixedSize >& Range,
+    _In_ const Crt::Internal::Elements< FixedSize >& Range,
     _In_ SIZE_T Count,
     _In_ const Comparer& Compare
     )
@@ -129,7 +27,7 @@ InsertionSort(
 template< SIZE_T FixedSize, typename Comparer >
 static VOID
 SiftDown(
-    _In_ const Elements< FixedSize >& Range,
+    _In_ const Crt::Internal::Elements< FixedSize >& Range,
     _In_ SIZE_T Root,
     _In_ SIZE_T Count,
     _In_ const Comparer& Compare
@@ -162,7 +60,7 @@ SiftDown(
 template< SIZE_T FixedSize, typename Comparer >
 static VOID
 HeapSort(
-    _In_ const Elements< FixedSize >& Range,
+    _In_ const Crt::Internal::Elements< FixedSize >& Range,
     _In_ SIZE_T Count,
     _In_ const Comparer& Compare
     )
@@ -182,7 +80,7 @@ HeapSort(
 template< SIZE_T FixedSize, typename Comparer >
 static VOID
 ChoosePivot(
-    _In_ const Elements< FixedSize >& Range,
+    _In_ const Crt::Internal::Elements< FixedSize >& Range,
     _In_ SIZE_T Count,
     _In_ const Comparer& Compare
     )
@@ -218,7 +116,7 @@ ChoosePivot(
 template< SIZE_T FixedSize, typename Comparer >
 static SIZE_T
 Partition(
-    _In_ const Elements< FixedSize >& Range,
+    _In_ const Crt::Internal::Elements< FixedSize >& Range,
     _In_ SIZE_T Count,
     _In_ const Comparer& Compare
     )
@@ -261,7 +159,7 @@ Partition(
 template< SIZE_T FixedSize, typename Comparer >
 static VOID
 IntroSort(
-    _In_ Elements< FixedSize > Range,
+    _In_ Crt::Internal::Elements< FixedSize > Range,
     _In_ SIZE_T Count,
     _In_ const Comparer& Compare,
     _In_ ULONG DepthLimit
@@ -279,10 +177,10 @@ IntroSort(
 
         ChoosePivot( Range, Count, Compare );
 
-        const SIZE_T                Split      = Partition( Range, Count, Compare );
-        const SIZE_T                LeftCount  = Split;
-        const SIZE_T                RightCount = Count - Split - 1;
-        const Elements< FixedSize > RightRange = { Range.At( Split + 1 ), Range.DynamicSize };
+        const SIZE_T                               Split      = Partition( Range, Count, Compare );
+        const SIZE_T                               LeftCount  = Split;
+        const SIZE_T                               RightCount = Count - Split - 1;
+        const Crt::Internal::Elements< FixedSize > RightRange = { Range.At( Split + 1 ), Range.DynamicSize };
 
         if ( LeftCount < RightCount )
         {
@@ -328,15 +226,15 @@ Sort(
     switch ( Size )
     {
         case sizeof( ULONG ):
-            IntroSort( Elements< sizeof( ULONG ) >{ Bytes, Size }, Count, Compare, DepthLimit );
+            IntroSort( Crt::Internal::Elements< sizeof( ULONG ) >{ Bytes, Size }, Count, Compare, DepthLimit );
             break;
 
         case sizeof( ULONG64 ):
-            IntroSort( Elements< sizeof( ULONG64 ) >{ Bytes, Size }, Count, Compare, DepthLimit );
+            IntroSort( Crt::Internal::Elements< sizeof( ULONG64 ) >{ Bytes, Size }, Count, Compare, DepthLimit );
             break;
 
         default:
-            IntroSort( Elements< 0 >{ Bytes, Size }, Count, Compare, DepthLimit );
+            IntroSort( Crt::Internal::Elements< 0 >{ Bytes, Size }, Count, Compare, DepthLimit );
             break;
     }
 }
@@ -414,7 +312,7 @@ extern "C"
     {
         if ( ValidArguments( Base, Count, Size, reinterpret_cast< const VOID* >( Compare ) ) )
         {
-            Sort( Base, Count, Size, PlainCompare{ Compare } );
+            Sort( Base, Count, Size, Crt::Internal::PlainCompare{ Compare } );
         }
     }
 
@@ -430,7 +328,7 @@ extern "C"
     {
         if ( ValidArguments( Base, Count, Size, reinterpret_cast< const VOID* >( Compare ) ) )
         {
-            Sort( Base, Count, Size, ContextCompare{ Compare, Context } );
+            Sort( Base, Count, Size, Crt::Internal::ContextCompare{ Compare, Context } );
         }
     }
 
@@ -449,7 +347,7 @@ extern "C"
             return nullptr;
         }
 
-        return Search( Key, Base, Count, Size, PlainCompare{ Compare } );
+        return Search( Key, Base, Count, Size, Crt::Internal::PlainCompare{ Compare } );
     }
 
     PVOID
@@ -468,7 +366,7 @@ extern "C"
             return nullptr;
         }
 
-        return Search( Key, Base, Count, Size, ContextCompare{ Compare, Context } );
+        return Search( Key, Base, Count, Size, Crt::Internal::ContextCompare{ Compare, Context } );
     }
 }
 

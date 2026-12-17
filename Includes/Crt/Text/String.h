@@ -377,3 +377,28 @@ namespace Crt
     constexpr INT TruncatedResult = 80;
     constexpr SIZE_T Truncate     = static_cast< SIZE_T >( -1 );
 }
+
+namespace Crt::Internal
+{
+    template< typename CharType >
+    struct UnsignedCharacter
+    {
+        using Type = UCHAR;
+    };
+
+    template<>
+    struct UnsignedCharacter< WCHAR >
+    {
+        using Type = WCHAR;
+    };
+
+    template< typename CharType >
+    using MakeUnsignedCharacter = typename UnsignedCharacter< CharType >::Type;
+
+    template< typename CharType >
+    struct CharacterSet
+    {
+        ULONG64         Bits[ 4 ];
+        const CharType* Wide;
+    };
+}

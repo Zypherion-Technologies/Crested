@@ -17,24 +17,18 @@ static constexpr ULONG64 LegacyWideSpecifiers  = 1ULL << 2;
 
 static PVOID StandardStreams[ 3 ];
 
-enum class Termination : UCHAR
-{
-    Standard,
-    Legacy,
-    Strict
-};
-
-static Termination
+static Crt::Internal::PrintfTermination
 TerminationOf(
     _In_ ULONG64 Options
     )
 {
     if ( ( Options & LegacyNullTermination ) != 0 )
     {
-        return Termination::Legacy;
+        return Crt::Internal::PrintfTermination::Legacy;
     }
 
-    return ( Options & StandardTermination ) != 0 ? Termination::Standard : Termination::Strict;
+    return ( Options & StandardTermination ) != 0 ? Crt::Internal::PrintfTermination::Standard
+                                                  : Crt::Internal::PrintfTermination::Strict;
 }
 
 static ULONG
@@ -61,7 +55,7 @@ FormatToBuffer(
     _In_opt_z_ const CharType* Format,
     _In_ va_list Arguments,
     _In_ ULONG Options,
-    _In_ Termination Mode
+    _In_ Crt::Internal::PrintfTermination Mode
     )
 {
     if ( Format == nullptr || ( Buffer == nullptr && Count != 0 ) )
@@ -87,7 +81,7 @@ FormatToBuffer(
 
     switch ( Mode )
     {
-        case Termination::Standard:
+        case Crt::Internal::PrintfTermination::Standard:
             if ( Count != 0 )
             {
                 Buffer[ Count - 1 ] = 0;
@@ -95,7 +89,7 @@ FormatToBuffer(
 
             return Result;
 
-        case Termination::Legacy:
+        case Crt::Internal::PrintfTermination::Legacy:
             return Length == Count ? Result : -1;
 
         default:

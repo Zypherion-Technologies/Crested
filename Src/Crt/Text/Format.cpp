@@ -2,35 +2,12 @@
 #include "Crt/Text/Number.h"
 #include "Crt/Text/String.h"
 
-template< typename CharType >
-struct FormatSink
-{
-    CharType* Buffer;
-    SIZE_T    Capacity;
-    SIZE_T    Length;
-};
-
-template< typename CharType >
-struct UnsignedUnit
-{
-    using Type = UCHAR;
-};
-
-template<>
-struct UnsignedUnit< WCHAR >
-{
-    using Type = WCHAR;
-};
-
-template< typename CharType >
-using MakeUnsignedUnit = typename UnsignedUnit< CharType >::Type;
-
 static constexpr ULONG ReplacementCharacter = 0xFFFD;
 
 template< typename CharType >
 static VOID
 Put(
-    _Inout_ FormatSink< CharType >& Sink,
+    _Inout_ Crt::Internal::FormatSink< CharType >& Sink,
     _In_ ULONG Character
     )
 {
@@ -45,7 +22,7 @@ Put(
 template< typename CharType >
 static VOID
 PutRepeated(
-    _Inout_ FormatSink< CharType >& Sink,
+    _Inout_ Crt::Internal::FormatSink< CharType >& Sink,
     _In_ ULONG Character,
     _In_ SIZE_T Count
     )
@@ -269,7 +246,7 @@ ReadUnsigned(
 template< typename CharType >
 static VOID
 WriteInteger(
-    _Inout_ FormatSink< CharType >& Sink,
+    _Inout_ Crt::Internal::FormatSink< CharType >& Sink,
     _In_ const Crt::FormatSpecification* Specification,
     _In_ ULONG64 Magnitude,
     _In_ BOOLEAN Negative,
@@ -392,7 +369,7 @@ FindFloatFormatter(
 template< typename CharType >
 static VOID
 WriteFloat(
-    _Inout_ FormatSink< CharType >& Sink,
+    _Inout_ Crt::Internal::FormatSink< CharType >& Sink,
     _In_ const Crt::FormatSpecification* Specification,
     _In_ ULONG64 Bits,
     _In_ Crt::Internal::FloatFormatRoutine Formatter
@@ -638,7 +615,7 @@ MeasureText(
 template< typename CharType, typename SourceType >
 static VOID
 PutText(
-    _Inout_ FormatSink< CharType >& Sink,
+    _Inout_ Crt::Internal::FormatSink< CharType >& Sink,
     _In_ const Crt::FormatSpecification* Specification,
     _In_z_ const SourceType* Text,
     _In_ SIZE_T Units
@@ -656,7 +633,10 @@ PutText(
     {
         for ( SIZE_T Index = 0; Index < Units; Index++ )
         {
-            Put( Sink, static_cast< ULONG >( static_cast< MakeUnsignedUnit< SourceType > >( Text[ Index ] ) ) );
+            Put( Sink,
+                static_cast< ULONG >(
+                    static_cast< Crt::Internal::MakeUnsignedCharacter< SourceType > >( Text[ Index ] )
+                ) );
         }
     }
     else
@@ -671,7 +651,10 @@ PutText(
 
             for ( SIZE_T Index = 0; Index < Size; Index++ )
             {
-                Put( Sink, static_cast< ULONG >( static_cast< MakeUnsignedUnit< CharType > >( Encoded[ Index ] ) ) );
+                Put( Sink,
+                    static_cast< ULONG >(
+                        static_cast< Crt::Internal::MakeUnsignedCharacter< CharType > >( Encoded[ Index ] )
+                    ) );
             }
 
             Written += Size;
@@ -710,7 +693,7 @@ IsWideArgument(
 template< typename CharType >
 static VOID
 FormatInto(
-    _Inout_ FormatSink< CharType >& Sink,
+    _Inout_ Crt::Internal::FormatSink< CharType >& Sink,
     _In_z_ const CharType* Format,
     _In_ va_list Arguments,
     _In_ ULONG Options
@@ -722,7 +705,8 @@ FormatInto(
     {
         if ( *Cursor != '%' )
         {
-            Put( Sink, static_cast< ULONG >( static_cast< MakeUnsignedUnit< CharType > >( *Cursor ) ) );
+            Put( Sink,
+                static_cast< ULONG >( static_cast< Crt::Internal::MakeUnsignedCharacter< CharType > >( *Cursor ) ) );
             Cursor++;
             continue;
         }
@@ -843,7 +827,10 @@ FormatInto(
 
                 for ( SIZE_T Index = 0; Index < Count; Index++ )
                 {
-                    Put( Sink, static_cast< ULONG >( static_cast< MakeUnsignedUnit< CharType > >( Units[ Index ] ) ) );
+                    Put( Sink,
+                        static_cast< ULONG >(
+                            static_cast< Crt::Internal::MakeUnsignedCharacter< CharType > >( Units[ Index ] )
+                        ) );
                 }
 
                 if ( Specification.LeftAlign != FALSE )
@@ -903,7 +890,10 @@ FormatInto(
 
                 for ( const CharType* Character = SpecificationStart; Character < Cursor; Character++ )
                 {
-                    Put( Sink, static_cast< ULONG >( static_cast< MakeUnsignedUnit< CharType > >( *Character ) ) );
+                    Put( Sink,
+                        static_cast< ULONG >(
+                            static_cast< Crt::Internal::MakeUnsignedCharacter< CharType > >( *Character )
+                        ) );
                 }
 
                 break;
@@ -917,7 +907,9 @@ FormatInto(
                 while ( *SpecificationStart != 0 )
                 {
                     Put( Sink,
-                        static_cast< ULONG >( static_cast< MakeUnsignedUnit< CharType > >( *SpecificationStart ) ) );
+                        static_cast< ULONG >(
+                            static_cast< Crt::Internal::MakeUnsignedCharacter< CharType > >( *SpecificationStart )
+                        ) );
                     SpecificationStart++;
                 }
 
@@ -936,7 +928,7 @@ Crt::Internal::FormatCharacters(
     _In_ ULONG Options
     ) noexcept
 {
-    FormatSink< CHAR > Sink = { Buffer, Buffer != nullptr ? Capacity : 0, 0 };
+    Crt::Internal::FormatSink< CHAR > Sink = { Buffer, Buffer != nullptr ? Capacity : 0, 0 };
 
     FormatInto( Sink, Format, Arguments, Options );
 
@@ -952,7 +944,7 @@ Crt::Internal::FormatCharacters(
     _In_ ULONG Options
     ) noexcept
 {
-    FormatSink< WCHAR > Sink = { Buffer, Buffer != nullptr ? Capacity : 0, 0 };
+    Crt::Internal::FormatSink< WCHAR > Sink = { Buffer, Buffer != nullptr ? Capacity : 0, 0 };
 
     FormatInto( Sink, Format, Arguments, Options );
 

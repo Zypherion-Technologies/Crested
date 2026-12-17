@@ -11,14 +11,6 @@
 __declspec( allocate( ".slots$a" ) ) static PVOID SlotsBegin[] = { nullptr };
 __declspec( allocate( ".slots$z" ) ) static PVOID SlotsEnd[]   = { nullptr };
 
-extern "C"
-{
-    extern IMAGE_DOS_HEADER __ImageBase;
-
-    extern PVOID __imp_EnterCriticalSection;
-    extern PVOID __imp_LeaveCriticalSection;
-}
-
 static VOID
 __cdecl
 MissingImport(

@@ -64,6 +64,14 @@ namespace Crt
 
 namespace Crt::Internal
 {
+    template< typename CharType >
+    struct FormatSink
+    {
+        CharType* Buffer;
+        SIZE_T    Capacity;
+        SIZE_T    Length;
+    };
+
     inline constexpr ULONG FormatIsoWide = 0x1;
 
     SIZE_T

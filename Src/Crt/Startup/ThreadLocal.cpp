@@ -58,15 +58,8 @@ extern "C"
 
 #if defined( CRT_ABI_MSVC )
 
-struct ThreadLocalDestructorBlock
-{
-    ThreadLocalDestructorBlock* Next;
-    ULONG                       Count;
-    Crt::VoidFunction           Functions[ 30 ];
-};
-
-static thread_local ThreadLocalDestructorBlock  FirstDestructorBlock;
-static thread_local ThreadLocalDestructorBlock* CurrentDestructorBlock;
+static thread_local Crt::Internal::ThreadLocalDestructorBlock  FirstDestructorBlock;
+static thread_local Crt::Internal::ThreadLocalDestructorBlock* CurrentDestructorBlock;
 
 static VOID
 RunThreadLocalInitializers(
@@ -94,7 +87,7 @@ Crt::RunThreadLocalDestructors(
     VOID
     )
 {
-    ThreadLocalDestructorBlock* Block = CurrentDestructorBlock;
+    Crt::Internal::ThreadLocalDestructorBlock* Block = CurrentDestructorBlock;
 
     CurrentDestructorBlock = nullptr;
 
@@ -106,7 +99,7 @@ Crt::RunThreadLocalDestructors(
             Block->Functions[ Block->Count ]();
         }
 
-        ThreadLocalDestructorBlock* const Next = Block->Next;
+        Crt::Internal::ThreadLocalDestructorBlock* const Next = Block->Next;
 
         if ( Block != &FirstDestructorBlock )
         {
@@ -166,13 +159,15 @@ extern "C"
         _In_ Crt::VoidFunction Function
         )
     {
-        ThreadLocalDestructorBlock* Block =
+        Crt::Internal::ThreadLocalDestructorBlock* Block =
             CurrentDestructorBlock != nullptr ? CurrentDestructorBlock : &FirstDestructorBlock;
 
         if ( Block->Count == sizeof( Block->Functions ) / sizeof( Block->Functions[ 0 ] ) )
         {
-            ThreadLocalDestructorBlock* const Next =
-                static_cast< ThreadLocalDestructorBlock* >( calloc( 1, sizeof( ThreadLocalDestructorBlock ) ) );
+            Crt::Internal::ThreadLocalDestructorBlock* const Next =
+                static_cast< Crt::Internal::ThreadLocalDestructorBlock* >(
+                    calloc( 1, sizeof( Crt::Internal::ThreadLocalDestructorBlock ) )
+                );
 
             if ( Next == nullptr )
             {
@@ -213,42 +208,19 @@ extern "C"
     PVOID __dso_handle = &__dso_handle;
 }
 
-struct EmulatedThreadLocal
-{
-    SIZE_T      Size;
-    SIZE_T      Alignment;
-    PVOID       Index;
-    const VOID* Template;
-};
-
-struct ThreadLocalDestructor
-{
-    VOID( __cdecl* Function )( PVOID );
-    PVOID Argument;
-};
-
-struct ThreadLocalData
-{
-    SIZE_T                 SlotCount;
-    PVOID*                 Slots;
-    SIZE_T                 DestructorCount;
-    SIZE_T                 DestructorCapacity;
-    ThreadLocalDestructor* Destructors;
-};
-
 static volatile LONG StorageIndex = static_cast< LONG >( FLS_OUT_OF_INDEXES );
 static volatile LONG LastSlot     = 0;
 
 static VOID
 RunDestructors(
-    _Inout_ ThreadLocalData* Data
+    _Inout_ Crt::Internal::ThreadLocalData* Data
     )
 {
     while ( Data->DestructorCount != 0 )
     {
         Data->DestructorCount--;
 
-        const ThreadLocalDestructor Destructor = Data->Destructors[ Data->DestructorCount ];
+        const Crt::Internal::ThreadLocalDestructor Destructor = Data->Destructors[ Data->DestructorCount ];
 
         Destructor.Function( Destructor.Argument );
     }
@@ -260,7 +232,7 @@ ReleaseThreadLocalData(
     _In_opt_ PVOID Value
     )
 {
-    ThreadLocalData* const Data = static_cast< ThreadLocalData* >( Value );
+    Crt::Internal::ThreadLocalData* const Data = static_cast< Crt::Internal::ThreadLocalData* >( Value );
 
     if ( Data == nullptr )
     {
@@ -284,7 +256,7 @@ ReleaseThreadLocalData(
     free( Data );
 }
 
-static ThreadLocalData*
+static Crt::Internal::ThreadLocalData*
 GetThreadLocalData(
     VOID
     )
@@ -303,11 +275,12 @@ GetThreadLocalData(
         }
     }
 
-    ThreadLocalData* Data = static_cast< ThreadLocalData* >( FlsGetValue( static_cast< DWORD >( StorageIndex ) ) );
+    Crt::Internal::ThreadLocalData* Data =
+        static_cast< Crt::Internal::ThreadLocalData* >( FlsGetValue( static_cast< DWORD >( StorageIndex ) ) );
 
     if ( Data == nullptr )
     {
-        Data = static_cast< ThreadLocalData* >( calloc( 1, sizeof( ThreadLocalData ) ) );
+        Data = static_cast< Crt::Internal::ThreadLocalData* >( calloc( 1, sizeof( Crt::Internal::ThreadLocalData ) ) );
 
         if ( Data == nullptr || FlsSetValue( static_cast< DWORD >( StorageIndex ), Data ) == FALSE )
         {
@@ -328,8 +301,8 @@ Crt::RunThreadLocalDestructors(
         return;
     }
 
-    ThreadLocalData* const Data =
-        static_cast< ThreadLocalData* >( FlsGetValue( static_cast< DWORD >( StorageIndex ) ) );
+    Crt::Internal::ThreadLocalData* const Data =
+        static_cast< Crt::Internal::ThreadLocalData* >( FlsGetValue( static_cast< DWORD >( StorageIndex ) ) );
 
     if ( Data != nullptr )
     {
@@ -342,7 +315,7 @@ extern "C"
     PVOID
     __cdecl
     __emutls_get_address(
-        _Inout_ EmulatedThreadLocal* Variable
+        _Inout_ Crt::Internal::EmulatedThreadLocal* Variable
         )
     {
         SIZE_T Slot =
@@ -357,7 +330,7 @@ extern "C"
             Slot = Previous != nullptr ? reinterpret_cast< SIZE_T >( Previous ) : Assigned;
         }
 
-        ThreadLocalData* const Data = GetThreadLocalData();
+        Crt::Internal::ThreadLocalData* const Data = GetThreadLocalData();
 
         if ( Slot > Data->SlotCount )
         {
@@ -418,14 +391,15 @@ extern "C"
     {
         UNREFERENCED_PARAMETER( Module );
 
-        ThreadLocalData* const Data = GetThreadLocalData();
+        Crt::Internal::ThreadLocalData* const Data = GetThreadLocalData();
 
         if ( Data->DestructorCount == Data->DestructorCapacity )
         {
-            const SIZE_T                 Capacity = Data->DestructorCapacity == 0 ? 16 : Data->DestructorCapacity * 2;
-            ThreadLocalDestructor* const Destructors = static_cast< ThreadLocalDestructor* >(
-                realloc( Data->Destructors, Capacity * sizeof( ThreadLocalDestructor ) )
-            );
+            const SIZE_T Capacity = Data->DestructorCapacity == 0 ? 16 : Data->DestructorCapacity * 2;
+            Crt::Internal::ThreadLocalDestructor* const Destructors =
+                static_cast< Crt::Internal::ThreadLocalDestructor* >(
+                    realloc( Data->Destructors, Capacity * sizeof( Crt::Internal::ThreadLocalDestructor ) )
+                );
 
             if ( Destructors == nullptr )
             {

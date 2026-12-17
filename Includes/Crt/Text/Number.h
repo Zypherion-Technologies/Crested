@@ -56,6 +56,22 @@ namespace Crt::Internal
         CHAR        Fill;
     };
 
+    struct BinaryFormat
+    {
+        ULONG SignificandBits;
+        LONG  MaximumExponent;
+        LONG  MaximumDecimalExponent;
+        LONG  MinimumDecimalExponent;
+    };
+
+    struct DecimalNumber
+    {
+        UCHAR Digits[ DecimalDigitCapacity ];
+        LONG  Count;
+        LONG  Point;
+        bool  Truncated;
+    };
+
     struct FloatText
     {
         CHAR       Digits[ DecimalDigitCapacity + 2 ];

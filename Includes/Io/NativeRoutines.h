@@ -2,6 +2,11 @@
 
 #include "Io/Native.h"
 
+namespace Io::Native
+{
+    inline constexpr SIZE_T MaximumNameBytes = 0xFFFE;
+}
+
 #if defined( CRT_KERNEL_MODE )
 
 extern "C" NTSYSAPI NTSTATUS
@@ -37,6 +42,30 @@ namespace Io::Native
         RtlFreeUnicodeString,
         Count
     };
+
+    inline constexpr PCSTR NativeRoutineNames[] = {
+        "NtCreateFile",
+        "NtReadFile",
+        "NtWriteFile",
+        "NtQueryInformationFile",
+        "NtSetInformationFile",
+        "NtFlushBuffersFile",
+        "NtQueryDirectoryFile",
+        "NtClose",
+        "NtCreateKey",
+        "NtOpenKey",
+        "NtSetValueKey",
+        "NtQueryValueKey",
+        "NtDeleteKey",
+        "NtDeleteValueKey",
+        "NtEnumerateKey",
+        "NtEnumerateValueKey",
+        "NtFlushKey",
+        "RtlFormatCurrentUserKeyPath",
+        "RtlFreeUnicodeString",
+    };
+
+    static_assert( ARRAYSIZE( NativeRoutineNames ) == static_cast< SIZE_T >( NativeRoutine::Count ) );
 
     using CreateFileRoutine = NTSTATUS( NTAPI* )(
         PHANDLE,

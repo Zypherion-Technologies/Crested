@@ -1,6 +1,8 @@
 #include "Io/Native.h"
 #include "Crt/Text/String.h"
 #include "Io/NativeRoutines.h"
+#include "Pe/Exports.h"
+#include "Std/Threading/Atomic.h"
 
 #if defined( CRT_KERNEL_MODE )
 
@@ -15,57 +17,26 @@
 
 #else
 
-#include "Pe/Exports.h"
-#include "Std/Threading/Atomic.h"
-
-static constexpr PCSTR NativeRoutineNames[] = {
-    "NtCreateFile",
-    "NtReadFile",
-    "NtWriteFile",
-    "NtQueryInformationFile",
-    "NtSetInformationFile",
-    "NtFlushBuffersFile",
-    "NtQueryDirectoryFile",
-    "NtClose",
-    "NtCreateKey",
-    "NtOpenKey",
-    "NtSetValueKey",
-    "NtQueryValueKey",
-    "NtDeleteKey",
-    "NtDeleteValueKey",
-    "NtEnumerateKey",
-    "NtEnumerateValueKey",
-    "NtFlushKey",
-    "RtlFormatCurrentUserKeyPath",
-    "RtlFreeUnicodeString",
-};
-
-static_assert( ARRAYSIZE( NativeRoutineNames ) == static_cast< SIZE_T >( Io::Native::NativeRoutine::Count ) );
-
-static Std::Atomic< PVOID > NativeRoutineAddresses[ static_cast< SIZE_T >(
-    Io::Native::NativeRoutine::Count
-    ) ];
-
 PVOID
 Io::Native::ResolveRoutine(
     _In_ NativeRoutine Routine
     ) noexcept
 {
+    static constinit Std::Atomic< PVOID > Addresses[ static_cast< SIZE_T >( NativeRoutine::Count ) ];
+
     const SIZE_T Index   = static_cast< SIZE_T >( Routine );
-    PVOID        Address = NativeRoutineAddresses[ Index ].Load( Std::MemoryOrder::Acquire );
+    PVOID        Address = Addresses[ Index ].Load( Std::MemoryOrder::Acquire );
 
     if ( Address == nullptr )
     {
         Address = Pe::ResolveProcedure( L"ntdll.dll", NativeRoutineNames[ Index ] );
-        NativeRoutineAddresses[ Index ].Store( Address, Std::MemoryOrder::Release );
+        Addresses[ Index ].Store( Address, Std::MemoryOrder::Release );
     }
 
     return Address;
 }
 
 #endif
-
-static constexpr SIZE_T MaximumNameBytes = 0xFFFE;
 
 NTSTATUS
 Io::Native::InitializeName(
